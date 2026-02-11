@@ -78,6 +78,7 @@ export const authAPI = {
 // API для пользователей
 export const userAPI = {
   getSelf: () => api.get('/api/v1/users/self'),
+  getAllUsers: (page = 0, size = 5) => api.get('/api/v1/users', { params: { page, size } }),
   createUser: (data) => api.post('/api/v1/users/createUser', data),
   updateUser: (data) => api.put('/api/v1/users/me', data),
   addCard: (cardData) => {
@@ -95,12 +96,14 @@ export const userAPI = {
 export const itemAPI = {
   getAll: () => api.get('/api/v1/items'),
   getById: (id) => api.get(`/api/v1/items/${id}`),
+  create: (data) => api.post('/api/v1/items', data),
 };
 
 // API для заказов
 export const orderAPI = {
   create: (data) => api.post('/api/v1/orders', data),
   getMyOrders: () => api.get('/api/v1/orders/my'),
+  getAllOrders: () => api.get('/api/v1/orders'), // Для администратора - все заказы
   getById: (id) => api.get(`/api/v1/orders/${id}`),
   getByStatuses: (statuses) => api.get('/api/v1/orders/statuses', { params: { statuses } }),
   update: (id, data) => api.put(`/api/v1/orders/${id}`, data),
@@ -115,6 +118,8 @@ export const paymentAPI = {
     paymentAmount: paymentAmount 
   }),
   getMyPayments: () => api.get('/api/v1/payments/my-payments'),
+  getAllPayments: () => api.get('/api/v1/payments'), // Для администратора - все платежи
+  getPaymentsByUserId: (userId) => api.get(`/api/v1/payments/user/${userId}`), // Платежи конкретного пользователя
   getPaymentsByOrderId: (orderId) => api.get(`/api/v1/payments/order/${orderId}`),
 };
 

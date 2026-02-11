@@ -19,6 +19,7 @@ import {
   Delete as DeleteIcon,
   Logout as LogoutIcon,
   Add as AddIcon,
+  Payment as PaymentIcon,
 } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
 import { userAPI } from '../services/api';
@@ -210,6 +211,15 @@ const UserDetailsPage = () => {
                 sx={{ mr: 2 }}
               >
                 Создать заказ
+              </Button>
+              <Button
+                variant="contained"
+                color="secondary"
+                startIcon={<PaymentIcon />}
+                onClick={() => navigate('/payments')}
+                sx={{ mr: 2 }}
+              >
+                Платежи
               </Button>
               <Button
                 variant="outlined"

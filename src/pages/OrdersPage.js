@@ -35,9 +35,33 @@ import {
   Delete as DeleteIcon,
   Edit as EditIcon,
   Person as PersonIcon,
+  ArrowBack as ArrowBackIcon,
 } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
 import { orderAPI, paymentAPI, userAPI, itemAPI } from '../services/api';
+
+// Функция для декодирования JWT токена и извлечения роли
+const decodeJWT = (token) => {
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+      return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+    }).join(''));
+    return JSON.parse(jsonPayload);
+  } catch (error) {
+    console.error('Ошибка декодирования JWT:', error);
+    return null;
+  }
+};
+
+// Функция для получения роли из токена
+const getRoleFromToken = () => {
+  const token = localStorage.getItem('accessToken');
+  if (!token) return null;
+  const decoded = decodeJWT(token);
+  return decoded?.role || null;
+};
 
 const OrdersPage = () => {
   const navigate = useNavigate();
@@ -47,6 +71,7 @@ const OrdersPage = () => {
   const [userCards, setUserCards] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
   const [items, setItems] = useState([]); // Список всех товаров для расчета суммы
+  const [userRole, setUserRole] = useState(null); // Роль пользователя
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -110,12 +135,21 @@ const OrdersPage = () => {
         return;
       }
       
+      // Определяем роль пользователя
+      const role = getRoleFromToken();
+      const isAdmin = role && (role === 'ROLE_ADMIN' || role === 'ADMIN');
+      
       // ВАЖНО: Статусы SUCCESS и FAILED определяются на фронтенде на основе платежей,
       // а не хранятся в БД заказов. Статус NEW тоже определяется на фронтенде (нет платежей = NEW).
-      // Поэтому ВСЕГДА получаем все заказы через getMyOrders() и фильтруем на фронтенде.
-      // Это обеспечивает единообразную логику и предотвращает ошибки при отсутствии синхронизации пользователя.
-      console.log('Загрузка всех заказов для фильтрации на фронтенде');
-      const response = await orderAPI.getMyOrders();
+      // Для админа загружаем все заказы, для обычного пользователя - только свои
+      let response;
+      if (isAdmin) {
+        console.log('Загрузка всех заказов для администратора');
+        response = await orderAPI.getAllOrders();
+      } else {
+        console.log('Загрузка заказов текущего пользователя');
+        response = await orderAPI.getMyOrders();
+      }
       
       console.log('Ответ от сервера:', response);
       console.log('Данные ответа:', response.data);
@@ -225,6 +259,9 @@ const OrdersPage = () => {
       navigate('/login');
       return;
     }
+    // Извлекаем роль из токена
+    const role = getRoleFromToken();
+    setUserRole(role);
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigate, isAuthenticated, tabValue]); // loadData вызывается при изменении tabValue
@@ -492,7 +529,9 @@ const OrdersPage = () => {
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
             <Box sx={{ display: 'flex', alignItems: 'center' }}>
               <ShoppingBagIcon sx={{ fontSize: 40, color: 'primary.main', mr: 2 }} />
-              <Typography variant="h4">Мои заказы</Typography>
+              <Typography variant="h4">
+                {userRole && (userRole === 'ROLE_ADMIN' || userRole === 'ADMIN') ? 'Все заказы' : 'Мои заказы'}
+              </Typography>
             </Box>
             <Box>
               <Button
@@ -504,13 +543,12 @@ const OrdersPage = () => {
                 Создать заказ
               </Button>
               <Button
-                variant="contained"
-                color="secondary"
-                startIcon={<PersonIcon />}
+                variant="outlined"
+                startIcon={<ArrowBackIcon />}
                 onClick={() => navigate('/profile')}
                 sx={{ mr: 2 }}
               >
-                Мой профиль
+                Назад к профилю
               </Button>
               <Button
                 variant="outlined"
@@ -558,6 +596,9 @@ const OrdersPage = () => {
                   <TableHead>
                     <TableRow>
                       <TableCell>Номер заказа</TableCell>
+                      {userRole && (userRole === 'ROLE_ADMIN' || userRole === 'ADMIN') && (
+                        <TableCell>Пользователь</TableCell>
+                      )}
                       <TableCell>Дата заказа</TableCell>
                       <TableCell align="right">Сумма</TableCell>
                       <TableCell>Статус</TableCell>
@@ -575,15 +616,8 @@ const OrdersPage = () => {
                     // Используем функцию calculateOrderStatus для единообразного определения статуса
                     const orderStatus = calculateOrderStatus(orderId);
                     
-                    // Проверяем, может ли пользователь удалить заказ
-                    // Кнопка удаления доступна только:
-                    // 1. Для новых заказов (статус NEW - нет платежей)
-                    // 2. Только для владельца заказа (свой заказ)
-                    // 3. Или для администратора (может удалять любые заказы)
-                    const isAdmin = currentUser && (
-                      currentUser.role === 'ROLE_ADMIN' || 
-                      currentUser.role === 'ADMIN'
-                    );
+                    // Проверяем, является ли текущий пользователь админом
+                    const isAdmin = userRole && (userRole === 'ROLE_ADMIN' || userRole === 'ADMIN');
                     
                     // Определяем владельца заказа из OrderWithUserDto
                     // Структура: orderItem = { order: {...}, user: { email: "...", ... } }
@@ -608,6 +642,13 @@ const OrdersPage = () => {
                             #{orderId}
                           </Typography>
                         </TableCell>
+                        {isAdmin && (
+                          <TableCell>
+                            <Typography variant="body2">
+                              {orderOwnerEmail || 'Не указан'}
+                            </Typography>
+                          </TableCell>
+                        )}
                         <TableCell>
                           {createdAt ? new Date(createdAt).toLocaleString('ru-RU') : 'Не указана'}
                         </TableCell>

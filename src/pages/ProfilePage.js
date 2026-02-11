@@ -25,15 +25,41 @@ import {
   Edit as EditIcon,
   Logout as LogoutIcon,
   ShoppingBag as ShoppingBagIcon,
+  Payment as PaymentIcon,
 } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
 import { userAPI } from '../services/api';
+
+// Функция для декодирования JWT токена и извлечения роли
+const decodeJWT = (token) => {
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+      return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+    }).join(''));
+    return JSON.parse(jsonPayload);
+  } catch (error) {
+    console.error('Ошибка декодирования JWT:', error);
+    return null;
+  }
+};
+
+// Функция для получения роли из токена
+const getRoleFromToken = () => {
+  const token = localStorage.getItem('accessToken');
+  if (!token) return null;
+  const decoded = decodeJWT(token);
+  return decoded?.role || null;
+};
 
 const ProfilePage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { logout, isAuthenticated } = useAuth();
   const [user, setUser] = useState(null);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [userRole, setUserRole] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -56,6 +82,10 @@ const ProfilePage = () => {
       navigate('/login');
       return;
     }
+    // Извлекаем роль из токена
+    const role = getRoleFromToken();
+    console.log('Извлеченная роль из токена:', role);
+    setUserRole(role);
     loadUserData();
   }, [navigate, isAuthenticated]);
 
@@ -101,6 +131,7 @@ const ProfilePage = () => {
       const response = await userAPI.getSelf();
       const userData = response.data;
       setUser(userData);
+      setCurrentUser(userData); // Сохраняем текущего пользователя для проверки роли
       setFormData({
         firstName: userData.firstName || '',
         lastName: userData.lastName || '',
@@ -110,6 +141,7 @@ const ProfilePage = () => {
       if (error.response?.status === 404) {
         // Пользователь еще не создан в user-service
         setUser(null);
+        setCurrentUser(null);
       } else {
         setError('Ошибка загрузки данных пользователя');
       }
@@ -485,13 +517,58 @@ const ProfilePage = () => {
               <Typography variant="h4">Профиль пользователя</Typography>
             </Box>
             <Box sx={{ display: 'flex', gap: 2 }}>
+              {/* Кнопка "Мои заказы" только для обычных пользователей (не админов) */}
+              {(() => {
+                const isAdmin = userRole && (userRole === 'ROLE_ADMIN' || userRole === 'ADMIN');
+                return !isAdmin ? (
+                  <Button
+                    variant="contained"
+                    startIcon={<ShoppingBagIcon />}
+                    onClick={() => navigate('/orders')}
+                  >
+                    Мои заказы
+                  </Button>
+                ) : null;
+              })()}
               <Button
                 variant="contained"
-                startIcon={<ShoppingBagIcon />}
-                onClick={() => navigate('/orders')}
+                startIcon={<PaymentIcon />}
+                onClick={() => navigate('/payments')}
               >
-                Мои заказы
+                Платежи
               </Button>
+              {/* Кнопки для администратора */}
+              {(() => {
+                const isAdmin = userRole && (userRole === 'ROLE_ADMIN' || userRole === 'ADMIN');
+                console.log('userRole:', userRole, 'isAdmin:', isAdmin);
+                return isAdmin ? (
+                  <>
+                    <Button
+                      variant="contained"
+                      color="secondary"
+                      startIcon={<ShoppingBagIcon />}
+                      onClick={() => navigate('/orders')}
+                    >
+                      Все заказы
+                    </Button>
+                    <Button
+                      variant="contained"
+                      color="secondary"
+                      onClick={() => navigate('/items')}
+                    >
+                      Все товары
+                    </Button>
+                    <Button
+                      variant="contained"
+                      color="secondary"
+                      startIcon={<PersonIcon />}
+                      onClick={() => navigate('/users')}
+                    >
+                      Пользователи
+                    </Button>
+                  </>
+                ) : null;
+              })()}
               <Button
                 variant="outlined"
                 color="error"
@@ -575,13 +652,6 @@ const ProfilePage = () => {
                   onClick={handleSaveProfile}
                 >
                   Сохранить профиль
-                </Button>
-                <Button
-                  variant="outlined"
-                  startIcon={<ShoppingBagIcon />}
-                  onClick={() => navigate('/orders')}
-                >
-                  Мои заказы
                 </Button>
               </Box>
             </Grid>

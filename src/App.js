@@ -11,6 +11,9 @@ import UserDetailsPage from './pages/UserDetailsPage';
 import CreateOrderPage from './pages/CreateOrderPage';
 import OrdersPage from './pages/OrdersPage';
 import EditOrderPage from './pages/EditOrderPage';
+import ItemsPage from './pages/ItemsPage';
+import UsersPage from './pages/UsersPage';
+import PaymentsPage from './pages/PaymentsPage';
 
 const theme = createTheme({
   palette: {
@@ -69,6 +72,30 @@ function App() {
               element={
                 <PrivateRoute>
                   <EditOrderPage />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/items"
+              element={
+                <PrivateRoute>
+                  <ItemsPage />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/users"
+              element={
+                <PrivateRoute>
+                  <UsersPage />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/payments"
+              element={
+                <PrivateRoute>
+                  <PaymentsPage />
                 </PrivateRoute>
               }
             />
